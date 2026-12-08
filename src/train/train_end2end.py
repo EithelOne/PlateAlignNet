@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import time
 from pathlib import Path
 from typing import Sequence
@@ -19,6 +20,38 @@ from src.models.plate_recognizer import build_recognizer, character_error_rate
 from src.models.stn import STN_INPUT_SIZE, STN_OUTPUT_SIZE
 from src.train.train_recognizer import get_device
 from src.utils.plate_charset import BLANK_INDEX, CHARSET
+
+
+def seed_everything(seed: int) -> None:
+    """固定实验中所有已用到的随机数生成器。
+
+    `run_training` 也会被 E2/E3/E4/E5 脚本直接调用，不一定经过 CLI
+    `main`，所以设种子必须放在训练函数内部。
+    """
+    seed = int(seed)
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+def _json_value(value: object) -> object:
+    """把 argparse 配置转成可稳定序列化的 JSON 值。"""
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_json_value(item) for item in value]
+    if isinstance(value, dict):
+        return {str(key): _json_value(item) for key, item in value.items()}
+    return str(value)
+
+
+def namespace_config(args: argparse.Namespace) -> dict[str, object]:
+    """保存一次训练的全部入参，避免只留权重却无法追溯配置。"""
+    return {key: _json_value(value) for key, value in sorted(vars(args).items())}
 
 def batch_to_tensors(
     batch: object, device: torch.device
@@ -99,6 +132,11 @@ def save_checkpoint(
     path: Path,
     mode: str,
     extra: dict[str, object] | None = None,
+    *,
+    model_config: dict[str, object] | None = None,
+    run_config: dict[str, object] | None = None,
+    history: list[dict[str, object]] | None = None,
+    best_epoch: int | None = None,
 ) -> None:
     """保存权重 + 解码必需的全部信息（报告 §2.1 的要求）。"""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -111,6 +149,16 @@ def save_checkpoint(
         "lprnet_input_size": list(STN_OUTPUT_SIZE),
         "normalize": {"mean": NORM_MEAN, "std": NORM_STD},
     }
+    if model_config is None and hasattr(model, "model_config"):
+        model_config = model.model_config()  # type: ignore[assignment,operator]
+    if model_config is not None:
+        payload["model_config"] = _json_value(model_config)
+    if run_config is not None:
+        payload["run_config"] = _json_value(run_config)
+    if history is not None:
+        payload["history"] = _json_value(history)
+    if best_epoch is not None:
+        payload["best_epoch"] = int(best_epoch)
     if extra:
         payload["metrics"] = extra
     torch.save(payload, path)
@@ -124,8 +172,10 @@ def _print_progress(epoch: int, train_info: dict[str, float], val_info: dict[str
 
 def run_overfit(args: argparse.Namespace, device: torch.device) -> dict[str, object]:
     """过拟合检查：用少量真实样本反复训，直到整牌全对"""
+    seed = int(getattr(args, "seed", 17))
+    seed_everything(seed)
     dataset = PlateDataset.from_manifest(
-        args.manifest, image_root=args.image_root, augment=False, size=STN_INPUT_SIZE
+        args.manifest, image_root=args.image_root, augment=False, size=STN_INPUT_SIZE, seed=seed
     )
     take = min(args.overfit, len(dataset))
     samples = PlateDataset(
@@ -133,6 +183,7 @@ def run_overfit(args: argparse.Namespace, device: torch.device) -> dict[str, obj
         image_root=dataset.image_root,
         size=STN_INPUT_SIZE,
         augment=False,
+        seed=seed,
     )
     model = build_recognizer(
         args.mode, device,
@@ -174,7 +225,15 @@ def run_overfit(args: argparse.Namespace, device: torch.device) -> dict[str, obj
     final = evaluate_dataset(model, samples, device, len(samples))
     elapsed = time.perf_counter() - started
     checkpoint = args.output or Path("outputs") / f"end2end_{args.mode}_overfit.pt"
-    save_checkpoint(model, checkpoint, args.mode, {"overfit": len(samples), "final": final})
+    save_checkpoint(
+        model,
+        checkpoint,
+        args.mode,
+        {"overfit": len(samples), "final": final},
+        run_config=namespace_config(args),
+        history=[dict(item) for item in history],
+        best_epoch=int(history[-1]["epoch"]) if history else None,
+    )
 
     print("-" * 78)
     for example in final["examples"]:  # type: ignore[union-attr]
@@ -199,9 +258,11 @@ def run_overfit(args: argparse.Namespace, device: torch.device) -> dict[str, obj
     }
 def run_training(args: argparse.Namespace, device: torch.device) -> dict[str, object]:
     """正式训练：训练集训练、验证集选模型、测试集出最终数字。"""
+    seed = int(getattr(args, "seed", 17))
+    seed_everything(seed)
     common = dict(image_root=args.image_root, size=STN_INPUT_SIZE)
     train_set = PlateDataset.from_manifest(
-        args.manifest, split="train", augment=not args.no_augment, **common
+        args.manifest, split="train", augment=not args.no_augment, seed=seed, **common
     )
     if args.limit > 0 and args.limit < len(train_set):
         train_set = PlateDataset(
@@ -209,9 +270,14 @@ def run_training(args: argparse.Namespace, device: torch.device) -> dict[str, ob
             image_root=train_set.image_root,
             size=STN_INPUT_SIZE,
             augment=not args.no_augment,
+            seed=seed,
         )
-    val_set = PlateDataset.from_manifest(args.manifest, split="val", augment=False, **common)
-    test_set = PlateDataset.from_manifest(args.manifest, split="test", augment=False, **common)
+    val_set = PlateDataset.from_manifest(
+        args.manifest, split="val", augment=False, seed=seed + 1, **common
+    )
+    test_set = PlateDataset.from_manifest(
+        args.manifest, split="test", augment=False, seed=seed + 2, **common
+    )
 
    
     model = build_recognizer(
@@ -246,6 +312,7 @@ def run_training(args: argparse.Namespace, device: torch.device) -> dict[str, ob
     history: list[dict[str, object]] = []
     best_accuracy = -1.0
     best_state: dict[str, torch.Tensor] | None = None
+    best_epoch = 0
 
     for epoch in range(1, args.epochs + 1):
         train_info = train_one_epoch(
@@ -264,6 +331,7 @@ def run_training(args: argparse.Namespace, device: torch.device) -> dict[str, ob
         _print_progress(epoch, train_info, val_info)
         if float(val_info["accuracy"]) > best_accuracy:
             best_accuracy = float(val_info["accuracy"])
+            best_epoch = epoch
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
 
     if best_state is not None:
@@ -281,7 +349,13 @@ def run_training(args: argparse.Namespace, device: torch.device) -> dict[str, ob
             "test_accuracy": round(float(test_info["accuracy"]), 4),
             "test_cer": round(float(test_info["cer"]), 4),
             "train_samples": len(train_set),
+            "seed": seed,
+            "best_epoch": best_epoch,
+            "elapsed_seconds": round(elapsed, 2),
         },
+        run_config=namespace_config(args),
+        history=history,
+        best_epoch=best_epoch,
     )
 
     print("-" * 78)
@@ -297,6 +371,7 @@ def run_training(args: argparse.Namespace, device: torch.device) -> dict[str, ob
         "mode": args.mode,
         "train_samples": len(train_set),
         "best_val_accuracy": round(best_accuracy, 4),
+        "best_epoch": best_epoch,
         "test_accuracy": round(float(test_info["accuracy"]), 4),
         "test_cer": round(float(test_info["cer"]), 4),
         "test_fallback": round(float(test_info["fallback"]), 4),
@@ -335,8 +410,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
 
-    torch.manual_seed(args.seed)
-    np.random.seed(args.seed)
+    seed_everything(args.seed)
     device = get_device()
 
     result = run_overfit(args, device) if args.overfit > 0 else run_training(args, device)

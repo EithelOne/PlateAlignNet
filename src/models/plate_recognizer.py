@@ -33,12 +33,14 @@ class PlateRecognizer(nn.Module):
         super().__init__()
         self.mode = RectificationMode(mode)
         self.input_size = input_size
+        self.stn_hidden_dim = int(stn_hidden_dim)
+        self.stn_depth = int(stn_depth)
         self.stn = STN(
             self.mode,
             input_size=input_size,
             output_size=STN_OUTPUT_SIZE,
-            hidden_dim=stn_hidden_dim,
-            num_conv_blocks=stn_depth,
+            hidden_dim=self.stn_hidden_dim,
+            num_conv_blocks=self.stn_depth,
         )
         self.lprnet = LPRNet()
         self.freeze_stn = freeze_stn
@@ -81,6 +83,21 @@ class PlateRecognizer(nn.Module):
             "lprnet_parameters": lprnet_parameters,
             "total_parameters": stn_parameters + lprnet_parameters,
             "stn_trainable": not self.freeze_stn,
+        }
+
+    def model_config(self) -> dict[str, object]:
+        """返回可用于重建模型的最小配置。
+
+        评估代码不应根据文件名猜 E2 的定位网络深度和宽度，因此这些
+        结构参数必须跟权重一起保存。
+        """
+        return {
+            "architecture": "plate_recognizer",
+            "mode": self.mode.value,
+            "input_size": list(self.input_size),
+            "stn_hidden_dim": self.stn_hidden_dim,
+            "stn_depth": self.stn_depth,
+            "freeze_stn": self.freeze_stn,
         }
 
 def build_recognizer(

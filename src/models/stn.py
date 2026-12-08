@@ -88,13 +88,14 @@ class LocalizationNet(nn.Module):
         identity: tuple[float, ...] | None = None,
         residual_bounds: tuple[float, ...] | None = None,
         num_conv_blocks: int = 3,
+        in_channels: int = 3,
     ) -> None:
         super().__init__()
         self.num_conv_blocks = int(num_conv_blocks)
         channels = _conv_channels(self.num_conv_blocks)
 
         modules: list[nn.Module] = []
-        in_channels = 3
+        in_channels = int(in_channels)
         for out_channels in channels:
             modules.append(_conv_block(in_channels, out_channels))
             modules.append(nn.MaxPool2d(2, 2))

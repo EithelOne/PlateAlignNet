@@ -22,13 +22,55 @@ from src.models.plate_recognizer import (
 from src.models.stn import STN_INPUT_SIZE
 from src.train.train_recognizer import get_device
 
+
+def _legacy_model_config(payload: dict[str, object]) -> dict[str, object]:
+    """从旧检查点的张量形状恢复 E2 结构参数。
+
+    新检查点会显式保存 ``model_config``；这个兼容分支使仓库中已有的
+    d2/d4/w128 权重也可重建，而不需要从文件名猜。
+    """
+    state = payload.get("state_dict")
+    if not isinstance(state, dict):
+        return {}
+    feature_blocks: set[int] = set()
+    for key in state:
+        prefix = "stn.localization.features."
+        if key.startswith(prefix) and key.endswith(".0.weight"):
+            try:
+                feature_blocks.add(int(key[len(prefix) :].split(".", 1)[0]))
+            except ValueError:
+                continue
+    fc1 = state.get("stn.localization.fc1.weight")
+    hidden_dim = int(fc1.shape[0]) if isinstance(fc1, torch.Tensor) else 64
+    return {
+        "architecture": "plate_recognizer",
+        "mode": str(payload.get("mode", "affine")),
+        "stn_hidden_dim": hidden_dim,
+        "stn_depth": len(feature_blocks) or 3,
+        "freeze_stn": False,
+    }
+
 def load_checkpoint(
     checkpoint_path: Path, device: torch.device
 ) -> tuple[PlateRecognizer, dict[str, object]]:
     """加载权重并重建模型"""
     payload = torch.load(checkpoint_path, map_location=device, weights_only=False)
-    mode = str(payload.get("mode", "affine"))
-    model = build_recognizer(mode, device)
+    config = payload.get("model_config")
+    config = config if isinstance(config, dict) else _legacy_model_config(payload)
+    architecture = str(config.get("architecture", "plate_recognizer"))
+    if architecture != "plate_recognizer":
+        raise ValueError(
+            f"检查点架构 {architecture!r} 不是标准 PlateRecognizer，"
+            "请使用该实验脚本的专用加载器。"
+        )
+    mode = str(config.get("mode", payload.get("mode", "affine")))
+    model = build_recognizer(
+        mode,
+        device,
+        freeze_stn=bool(config.get("freeze_stn", False)),
+        stn_hidden_dim=int(config.get("stn_hidden_dim", 64)),
+        stn_depth=int(config.get("stn_depth", 3)),
+    )
     model.load_state_dict(payload["state_dict"])
     model.eval()
     return model, payload

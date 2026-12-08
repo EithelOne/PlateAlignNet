@@ -75,7 +75,7 @@ class PlatePipeline:
             return InferenceResponse(
                 status=InferenceStatus.OK,
                 backend=self.backend_name,
-                message=f"完成 {len(plates)} 个车牌候选的演示推理。",
+                message=f"完成 {len(plates)} 个车牌候选的推理。",
                 timing_ms={"detect": detect_ms, "total": total_ms},
                 plates=plates,
                 annotated_image=annotated,
