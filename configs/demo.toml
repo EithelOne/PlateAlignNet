@@ -1,6 +1,6 @@
 [app]
 title = "PlateAlignNet Demo"
-backend = "demo"
+backend = "detect"
 
 [inference]
 rectification = "affine"
@@ -10,6 +10,5 @@ plate_height = 48
 max_detections = 3
 
 [paths]
-detector_weights = "weights/yolov8_plate.pt"
-stn_weights = "weights/stn.pt"
-recognizer_weights = "weights/lprnet.pt"
+detector_weights = "outputs/detect/yolo_plate/weights/best.pt"
+recognizer_weights = "outputs/end2end_affine_large.pt"
