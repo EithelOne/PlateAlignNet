@@ -1,0 +1,18 @@
+{
+  "root": "data/CCPD2019/ccpd_tilt",
+  "total_samples": 30216,
+  "total_issues": 0,
+  "by_subset": {
+    "tilt": 30216
+  },
+  "by_split": {
+    "test": 3026,
+    "train": 24189,
+    "val": 3001
+  },
+  "by_plate_length": {
+    "7": 30216
+  },
+  "sample_file": "data/ccpd_manifest_tilt/samples.jsonl",
+  "issue_file": "data/ccpd_manifest_tilt/issues.jsonl"
+}

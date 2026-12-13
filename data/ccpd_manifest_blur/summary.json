@@ -1,0 +1,18 @@
+{
+  "root": "data/CCPD2019/ccpd_blur",
+  "total_samples": 20129,
+  "total_issues": 0,
+  "by_subset": {
+    "blur": 20129
+  },
+  "by_split": {
+    "test": 2060,
+    "train": 16109,
+    "val": 1960
+  },
+  "by_plate_length": {
+    "7": 20129
+  },
+  "sample_file": "data/ccpd_manifest_blur/samples.jsonl",
+  "issue_file": "data/ccpd_manifest_blur/issues.jsonl"
+}

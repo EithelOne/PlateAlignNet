@@ -1,0 +1,18 @@
+{
+  "root": "/Users/eione/Desktop/课设/YOLO/data/CCPD2019/ccpd_base",
+  "total_samples": 10000,
+  "total_issues": 0,
+  "by_subset": {
+    "base": 10000
+  },
+  "by_split": {
+    "test": 1035,
+    "train": 7977,
+    "val": 988
+  },
+  "by_plate_length": {
+    "7": 10000
+  },
+  "sample_file": "data/ccpd_manifest_base_large/samples.jsonl",
+  "issue_file": "data/ccpd_manifest_base_large/issues.jsonl"
+}

@@ -1,0 +1,18 @@
+{
+  "root": "data/CCPD2019/ccpd_db",
+  "total_samples": 10098,
+  "total_issues": 0,
+  "by_subset": {
+    "db": 10098
+  },
+  "by_split": {
+    "test": 980,
+    "train": 8087,
+    "val": 1031
+  },
+  "by_plate_length": {
+    "7": 10098
+  },
+  "sample_file": "data/ccpd_manifest_db/samples.jsonl",
+  "issue_file": "data/ccpd_manifest_db/issues.jsonl"
+}
