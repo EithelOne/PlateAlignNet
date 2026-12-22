@@ -1,0 +1,210 @@
+{
+  "db": {
+    "rows": [
+      {
+        "mode": "off",
+        "parameters": 107558,
+        "samples": 10098,
+        "accuracy": 0.1283,
+        "cer": 0.4021,
+        "latency_ms": 0.478,
+        "fallback": 0.0,
+        "num_failures": 8802
+      },
+      {
+        "mode": "affine",
+        "parameters": 164364,
+        "samples": 10098,
+        "accuracy": 0.1407,
+        "cer": 0.3878,
+        "latency_ms": 1.185,
+        "fallback": 0.0,
+        "num_failures": 8677
+      },
+      {
+        "mode": "perspective",
+        "parameters": 164494,
+        "samples": 10098,
+        "accuracy": 0.1399,
+        "cer": 0.391,
+        "latency_ms": 1.32,
+        "fallback": 0.0,
+        "num_failures": 8685
+      }
+    ],
+    "paired_comparisons": [
+      {
+        "baseline": "off",
+        "mode": "affine",
+        "baseline_only_correct": 157,
+        "mode_only_correct": 282,
+        "p_value": 0.0,
+        "significant_at_0.05": true
+      },
+      {
+        "baseline": "off",
+        "mode": "perspective",
+        "baseline_only_correct": 181,
+        "mode_only_correct": 298,
+        "p_value": 0.0,
+        "significant_at_0.05": true
+      }
+    ]
+  },
+  "blur": {
+    "rows": [
+      {
+        "mode": "off",
+        "parameters": 107558,
+        "samples": 20129,
+        "accuracy": 0.0744,
+        "cer": 0.4342,
+        "latency_ms": 0.525,
+        "fallback": 0.0,
+        "num_failures": 18632
+      },
+      {
+        "mode": "affine",
+        "parameters": 164364,
+        "samples": 20129,
+        "accuracy": 0.0859,
+        "cer": 0.4205,
+        "latency_ms": 1.255,
+        "fallback": 0.0,
+        "num_failures": 18399
+      },
+      {
+        "mode": "perspective",
+        "parameters": 164494,
+        "samples": 20129,
+        "accuracy": 0.0848,
+        "cer": 0.4242,
+        "latency_ms": 1.361,
+        "fallback": 0.0,
+        "num_failures": 18422
+      }
+    ],
+    "paired_comparisons": [
+      {
+        "baseline": "off",
+        "mode": "affine",
+        "baseline_only_correct": 269,
+        "mode_only_correct": 502,
+        "p_value": 0.0,
+        "significant_at_0.05": true
+      },
+      {
+        "baseline": "off",
+        "mode": "perspective",
+        "baseline_only_correct": 310,
+        "mode_only_correct": 520,
+        "p_value": 0.0,
+        "significant_at_0.05": true
+      }
+    ]
+  },
+  "fn": {
+    "rows": [
+      {
+        "mode": "off",
+        "parameters": 107558,
+        "samples": 20676,
+        "accuracy": 0.2529,
+        "cer": 0.3036,
+        "latency_ms": 0.581,
+        "fallback": 0.0,
+        "num_failures": 15448
+      },
+      {
+        "mode": "affine",
+        "parameters": 164364,
+        "samples": 20676,
+        "accuracy": 0.2869,
+        "cer": 0.2842,
+        "latency_ms": 1.104,
+        "fallback": 0.0,
+        "num_failures": 14745
+      },
+      {
+        "mode": "perspective",
+        "parameters": 164494,
+        "samples": 20676,
+        "accuracy": 0.281,
+        "cer": 0.2886,
+        "latency_ms": 1.13,
+        "fallback": 0.0,
+        "num_failures": 14867
+      }
+    ],
+    "paired_comparisons": [
+      {
+        "baseline": "off",
+        "mode": "affine",
+        "baseline_only_correct": 488,
+        "mode_only_correct": 1191,
+        "p_value": 0.0,
+        "significant_at_0.05": true
+      },
+      {
+        "baseline": "off",
+        "mode": "perspective",
+        "baseline_only_correct": 560,
+        "mode_only_correct": 1141,
+        "p_value": 0.0,
+        "significant_at_0.05": true
+      }
+    ]
+  },
+  "challenge": {
+    "rows": [
+      {
+        "mode": "off",
+        "parameters": 107558,
+        "samples": 49572,
+        "accuracy": 0.214,
+        "cer": 0.283,
+        "latency_ms": 0.538,
+        "fallback": 0.0,
+        "num_failures": 38963
+      },
+      {
+        "mode": "affine",
+        "parameters": 164364,
+        "samples": 49572,
+        "accuracy": 0.2466,
+        "cer": 0.2675,
+        "latency_ms": 1.405,
+        "fallback": 0.0,
+        "num_failures": 37350
+      },
+      {
+        "mode": "perspective",
+        "parameters": 164494,
+        "samples": 49572,
+        "accuracy": 0.2397,
+        "cer": 0.2705,
+        "latency_ms": 1.355,
+        "fallback": 0.0,
+        "num_failures": 37690
+      }
+    ],
+    "paired_comparisons": [
+      {
+        "baseline": "off",
+        "mode": "affine",
+        "baseline_only_correct": 1184,
+        "mode_only_correct": 2797,
+        "p_value": 0.0,
+        "significant_at_0.05": true
+      },
+      {
+        "baseline": "off",
+        "mode": "perspective",
+        "baseline_only_correct": 1390,
+        "mode_only_correct": 2663,
+        "p_value": 0.0,
+        "significant_at_0.05": true
+      }
+    ]
+  }
+}
