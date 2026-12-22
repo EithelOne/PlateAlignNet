@@ -21,6 +21,7 @@ from src.inference.real_backend import (
     ManualBoxDetector,
     RealPlatePipeline,
     TorchRecognizer,
+    YOLODetector,
     load_recognizer,
 )
 from src.inference.schemas import InferenceOptions, InferenceStatus, RectificationMode
@@ -28,6 +29,7 @@ from src.inference.schemas import InferenceOptions, InferenceStatus, Rectificati
 DEVICE = torch.device("cpu")
 DEFAULT_MANIFEST = PROJECT_ROOT / "data" / "ccpd_manifest_base" / "samples.jsonl"
 CHECKPOINT_DIR = PROJECT_ROOT / "outputs"
+YOLO_WEIGHTS = PROJECT_ROOT / "outputs" / "detect" / "yolo_plate" / "weights" / "best.pt"
 PLATE_INPUT_SIZE = (188, 48)
 
 
@@ -58,6 +60,12 @@ def get_real_model(checkpoint_path: str):
     return load_recognizer(checkpoint_path, DEVICE)
 
 
+@st.cache_resource
+def get_yolo_detector(weights_path: str):
+    """缓存 YOLOv8 检测器，避免页面交互时重复加载。"""
+    return YOLODetector(weights_path, device="cpu")
+
+
 def image_to_png(image: Image.Image) -> bytes:
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
@@ -67,10 +75,14 @@ def image_to_png(image: Image.Image) -> bytes:
 def list_checkpoints() -> list[Path]:
     if not CHECKPOINT_DIR.exists():
         return []
-    return sorted(
-        [path for path in CHECKPOINT_DIR.glob("*.pt") if "_overfit" not in path.name],
-        key=lambda path: path.name,
-    )
+    compatible_prefixes = ("end2end_", "seed_", "e4_", "e5_")
+    checkpoints = [
+        path
+        for path in CHECKPOINT_DIR.glob("*.pt")
+        if "_overfit" not in path.name and path.name.startswith(compatible_prefixes)
+    ]
+    preferred = "end2end_affine_large.pt"
+    return sorted(checkpoints, key=lambda path: (path.name != preferred, path.name))
 
 
 st.title("PlateAlignNet")
@@ -88,7 +100,7 @@ with st.sidebar:
     use_real = backend_label.startswith("真实模型")
 
     checkpoint_path: Path | None = None
-    box_source = "数据集真值框"
+    box_source = "YOLOv8 自动检测"
     manifest_path: Path | None = None
     manual_box: tuple[int, int, int, int] | None = None
     mode_label = "（由权重决定）"
@@ -103,15 +115,22 @@ with st.sidebar:
 
         box_source = st.radio(
             "车牌框来源",
-            ["数据集真值框", "手工指定矩形框"],
-            help="YOLOv8 检测器本轮未训练。真值框模式只对数据集内的图片有效。",
+            ["YOLOv8 自动检测", "数据集真值框", "手工指定矩形框"],
+            help="默认使用训练完成的 YOLOv8n；真值框模式用于数据集内对照实验。",
         )
         if box_source == "数据集真值框":
             manifest_input = st.text_input("数据清单路径", value=str(DEFAULT_MANIFEST))
             manifest_path = Path(manifest_input)
             if not manifest_path.exists():
                 st.warning("清单文件不存在，请先运行 ccpd_parser 生成。")
-        st.slider("检测置信度（本模式未使用）", 0.05, 0.90, 0.25, 0.05, disabled=True)
+        confidence = st.slider(
+            "检测置信度",
+            0.05,
+            0.90,
+            0.25,
+            0.05,
+            disabled=box_source != "YOLOv8 自动检测",
+        )
     else:
         mode_label = st.selectbox("STN 模式", ["仿射（占位）", "透视（占位）", "关闭"])
         confidence = st.slider("检测置信度", 0.05, 0.90, 0.25, 0.05)
@@ -145,6 +164,7 @@ if use_real and checkpoint_path is not None:
     except Exception as exc:  # noqa: BLE001
         st.error(f"权重加载失败：{exc}")
         use_real = False
+        mode_label = "仿射（占位）"
 else:
     st.markdown(
         '<span class="demo-badge">当前为启发式演示后端，不代表模型精度</span>',
@@ -195,6 +215,11 @@ with demo_tab:
                     detector: object = ManualBoxDetector()
                     detector.set_box(manual_box)  # type: ignore[attr-defined]
                     backend_name = "real-model/manual-box"
+                elif box_source == "YOLOv8 自动检测":
+                    if not YOLO_WEIGHTS.exists():
+                        raise FileNotFoundError(f"缺少 YOLOv8 权重：{YOLO_WEIGHTS}")
+                    detector = get_yolo_detector(str(YOLO_WEIGHTS))
+                    backend_name = "yolov8n/stn/lprnet"
                 else:
                     detector = ManifestDetector(manifest_path)
                     backend_name = "real-model/ground-truth-box"
@@ -216,7 +241,7 @@ with demo_tab:
                 st.subheader("检测结果")
                 st.image(response.annotated_image or source_image, width="stretch")
                 if use_real:
-                    st.caption(f"框来源：{backend_name}（YOLOv8 检测器未训练，本页不展示检测精度）")
+                    st.caption(f"框来源：{backend_name}")
             with right:
                 st.subheader("阶段结果")
                 if response.status == InferenceStatus.ERROR:
@@ -268,6 +293,7 @@ with architecture_tab:
     st.subheader("真实模型是怎么接进来的")
     st.code(
         """Detector.detect(image, confidence_threshold) -> list[Detection]
+    默认模式：YOLOv8n 自动预测车牌框与置信度
     真值框模式：按上传文件名在 samples.jsonl 里查出 bbox
     手工模式：界面输入框给出的矩形
 
